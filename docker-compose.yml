@@ -1,0 +1,87 @@
+version: '3.9'
+
+services:
+
+  mysql:
+    image: mysql:8.0
+    container_name: mysql_chatservice
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: master
+      MYSQL_DATABASE: chatservice
+      MYSQL_USER: bautista
+      MYSQL_PASSWORD: bautista
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-proot" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - Chat-Microservice-project-network
+
+  config-service:
+    depends_on:
+      mysql:
+        condition: service_healthy
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: config-service
+        SERVICE_PORT: 8081
+    image: config-service
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8081/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - Chat-Microservice-project-network
+
+  eureka:
+    depends_on:
+      config-service:
+        condition: service_healthy
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: Eureka-service
+        SERVICE_PORT: 8761
+    image: eureka-service
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8761/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - Chat-Microservice-project-network
+
+
+  persona-service:
+    depends_on:
+      eureka:
+        condition: service_healthy
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_DIR: persona-service
+        SERVICE_PORT: 8083
+    image: persona-service
+    ports:
+      - "8083:8083"
+    networks:
+      - Chat-Microservice-project-network
+
+networks:
+  Chat-Microservice-project-network:
+    driver: bridge
